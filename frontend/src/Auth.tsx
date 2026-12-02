@@ -28,6 +28,9 @@ export default function Auth({ onAutenticado, modoInicial = "registrar", aviso, 
   const [modo, setModo] = useState<"registrar" | "login">(modoInicial);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  // Só existe ao criar conta: quem digita a senha às cegas pode errar uma
+  // letra e ficar trancado fora de uma conta que acabou de criar.
+  const [confirmacao, setConfirmacao] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -46,6 +49,12 @@ export default function Auth({ onAutenticado, modoInicial = "registrar", aviso, 
 
   async function handleSubmit(evento: FormEvent) {
     evento.preventDefault();
+    // A confirmação é só do formulário: o servidor recebe uma senha, não
+    // duas. Conferir aqui evita criar uma conta com a senha errada.
+    if (modo === "registrar" && senha !== confirmacao) {
+      setErro("As senhas não coincidem.");
+      return;
+    }
     setEnviando(true);
     setErro(null);
     try {
@@ -114,6 +123,18 @@ export default function Auth({ onAutenticado, modoInicial = "registrar", aviso, 
             required
             disabled={enviando}
           />
+          {modo === "registrar" && (
+            <input
+              type="password"
+              value={confirmacao}
+              onChange={(e) => setConfirmacao(e.target.value)}
+              placeholder="confirmar senha"
+              aria-label="Confirmar senha"
+              autoComplete="new-password"
+              required
+              disabled={enviando}
+            />
+          )}
           <button type="submit" disabled={enviando}>
             {enviando ? "Enviando…" : modo === "registrar" ? "Criar conta" : "Entrar"}
           </button>
@@ -124,7 +145,12 @@ export default function Auth({ onAutenticado, modoInicial = "registrar", aviso, 
         <button
           type="button"
           className="auth-alternar"
-          onClick={() => setModo(modo === "registrar" ? "login" : "registrar")}
+          onClick={() => {
+            setModo(modo === "registrar" ? "login" : "registrar");
+            // um erro do modo anterior ("senhas não coincidem") não vale no outro
+            setErro(null);
+            setConfirmacao("");
+          }}
         >
           {modo === "registrar" ? "Já tenho conta" : "Ainda não tenho conta"}
         </button>

@@ -75,6 +75,23 @@ export function limparToken(): void {
   localStorage.removeItem(CHAVE_TOKEN);
 }
 
+// O token é um JWT: o meio dele guarda a data de expiração em claro.
+// Lê-la aqui evita uma ida ao servidor só para descobrir que a sessão
+// venceu — e permite avisar "sua sessão expirou" antes de uma ação
+// falhar sem explicação. É só conveniência: nada aqui é segurança, quem
+// de fato aceita ou recusa o token é o servidor.
+export function tokenExpirado(): boolean {
+  const token = obterToken();
+  if (!token) return false;
+  try {
+    const meio = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(meio));
+    return typeof exp === "number" && exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 function cabecalhosAuth(): HeadersInit {
   const cabecalhos: Record<string, string> = { "X-Sessao-Anonima": obterSessaoAnonima() };
   const token = obterToken();

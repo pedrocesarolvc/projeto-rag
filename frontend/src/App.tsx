@@ -18,6 +18,7 @@ import {
   obterToken,
   perguntar,
   removerDocumento,
+  tokenExpirado,
   ErroAutenticacao,
   type Citacao,
   type ConversaResumo,
@@ -159,9 +160,14 @@ function App() {
   const [enviando, setEnviando] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  // Cadastro adiado (seção 1.5): só vira true quando POST /perguntas
-  // devolve 401 — nenhuma outra rota dispara isso (seção 7.2).
-  const [precisaAutenticar, setPrecisaAutenticar] = useState(false);
+  // A tela de cadastro/login. Aparece por três motivos:
+  //  - a primeira pergunta, sem conta (cadastro adiado, seção 1.5): o 401
+  //    de POST /perguntas. `reenviar` pede que a pergunta digitada seja
+  //    enviada sozinha depois de autenticar;
+  //  - o botão "Entrar" da estante, para quem já tem conta;
+  //  - a sessão vencida (`expirou`), seja descoberta ao abrir a página, ao
+  //    ler a data do token, ou por um 401 do servidor.
+  const [auth, setAuth] = useState<{ reenviar: boolean; expirou: boolean } | null>(null);
 
   const ativa = conversas.find((c) => c.chave === ativaChave) ?? conversas[0];
   // Trocar de conversa no meio de um envio faria a resposta cair no
@@ -178,6 +184,24 @@ function App() {
     setConversas((atuais) => atuais.map((c) => (c.chave === chave ? mudar(c) : c)));
   }
 
+  // A sessão venceu: o token deixa de valer, a pessoa volta a ser "visitante"
+  // e a tela de entrar abre com o aviso. `reenviar` diz se havia uma
+  // pergunta esperando para ser enviada depois do login.
+  function expirarSessao(reenviar: boolean) {
+    limparToken();
+    setLogado(false);
+    setAuth({ reenviar, expirou: true });
+  }
+
+  // Antes de uma ação que precisa de conta, olha a data do token: se já
+  // venceu, avisa agora, em vez de deixar a ação falhar sem explicação.
+  // Devolve true quando a sessão estava vencida (e a ação deve parar).
+  function sessaoVencida(reenviar: boolean): boolean {
+    if (!tokenExpirado()) return false;
+    expirarSessao(reenviar);
+    return true;
+  }
+
   // As conversas guardadas no servidor entram na estante, antes dos
   // rascunhos locais. Quem já está na estante não é duplicado.
   async function carregarConversas() {
@@ -189,17 +213,18 @@ function App() {
         return [...novas, ...atuais];
       });
     } catch (e) {
-      // 401 aqui só quer dizer "token vencido": segue como quem ainda
-      // não tem conta, sem abrir a tela de cadastro (ela é da pergunta).
-      if (e instanceof ErroAutenticacao) {
-        limparToken();
-        setLogado(false);
-      }
+      // Um 401 aqui é o servidor dizendo que o token não vale mais
+      // (venceu, ou a chave que o assina mudou).
+      if (e instanceof ErroAutenticacao) expirarSessao(false);
     }
   }
 
   useEffect(() => {
-    if (obterToken() !== null) carregarConversas();
+    if (obterToken() === null) return;
+    // Voltou à página com a sessão já vencida: avisa logo, em vez de
+    // mostrar uma estante vazia como se a pessoa nunca tivesse tido conversas.
+    if (sessaoVencida(false)) return;
+    carregarConversas();
     // só na carga da página
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -218,6 +243,12 @@ function App() {
         mensagens: detalhe.mensagens,
       }));
     } catch (e) {
+      // Com a sessão vencida o histórico continua "abrindo": depois do
+      // login, handleAutenticado tenta de novo.
+      if (e instanceof ErroAutenticacao) {
+        expirarSessao(false);
+        return;
+      }
       atualizarConversa(chave, (c) => ({ ...c, mensagens: [] }));
       setErro(e instanceof Error ? e.message : "Falha ao abrir a conversa.");
     }
@@ -226,9 +257,10 @@ function App() {
   function selecionarConversa(chave: number) {
     setAtivaChave(chave);
     setErro(null);
-    setPrecisaAutenticar(false);
+    setAuth(null);
     const alvo = conversas.find((c) => c.chave === chave);
     if (alvo && alvo.servidorId !== null && alvo.mensagens === null) {
+      if (sessaoVencida(false)) return;
       carregarMensagens(alvo.chave, alvo.servidorId);
     }
   }
@@ -244,7 +276,7 @@ function App() {
     // Limpa o input para que escolher de novo o mesmo arquivo (depois de
     // removê-lo, por exemplo) volte a disparar o evento de mudança.
     evento.target.value = "";
-    if (!arquivo) return;
+    if (!arquivo || sessaoVencida(false)) return;
 
     const conversa = ativa;
     setEnviando(true);
@@ -271,7 +303,11 @@ function App() {
         selecionados: [...c.selecionados, doc.id],
       }));
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Falha ao enviar o documento.");
+      if (e instanceof ErroAutenticacao) {
+        expirarSessao(false);
+      } else {
+        setErro(e instanceof Error ? e.message : "Falha ao enviar o documento.");
+      }
     } finally {
       setEnviando(false);
     }
@@ -303,6 +339,7 @@ function App() {
   // Com o teto de 2, sem remover não haveria como trocar um PDF por
   // outro dentro da mesma conversa.
   async function handleRemover(docId: number) {
+    if (sessaoVencida(false)) return;
     setErro(null);
     try {
       await removerDocumento(docId);
@@ -325,6 +362,7 @@ function App() {
   }
 
   async function handleApagarConversa() {
+    if (sessaoVencida(false)) return;
     if (!window.confirm("Apagar esta conversa e os documentos dela? Isso não pode ser desfeito.")) return;
 
     setErro(null);
@@ -336,7 +374,11 @@ function App() {
         for (const doc of ativa.documentos) await removerDocumento(doc.id);
       }
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Falha ao apagar a conversa.");
+      if (e instanceof ErroAutenticacao) {
+        expirarSessao(false);
+      } else {
+        setErro(e instanceof Error ? e.message : "Falha ao apagar a conversa.");
+      }
       return;
     }
     tirarDaEstante(ativa.chave);
@@ -347,6 +389,8 @@ function App() {
   // (seção 7.5: "não perder a pergunta digitada").
   async function enviarPergunta(texto: string) {
     if (idsParaPerguntar.length === 0 || !texto.trim()) return;
+    // Sessão vencida: avisa já, com a pergunta guardada para reenviar depois do login.
+    if (sessaoVencida(true)) return;
 
     const conversa = ativa;
     setPerguntando(true);
@@ -373,7 +417,13 @@ function App() {
       }));
     } catch (e) {
       if (e instanceof ErroAutenticacao) {
-        setPrecisaAutenticar(true);
+        // Quem tinha token e levou 401 teve a sessão recusada pelo
+        // servidor (venceu); quem nunca teve token é o cadastro adiado.
+        if (obterToken() !== null) {
+          expirarSessao(true);
+        } else {
+          setAuth({ reenviar: true, expirou: false });
+        }
       } else {
         setErro(e instanceof Error ? e.message : "Falha ao perguntar.");
       }
@@ -388,13 +438,51 @@ function App() {
   }
 
   async function handleAutenticado() {
+    const reenviar = auth?.reenviar ?? false;
     setLogado(true);
-    setPrecisaAutenticar(false);
+    setAuth(null);
     // Primeiro a estante, depois a pergunta: a conversa que a pergunta
     // vai criar ainda não existe aqui, então a lista não a duplica.
     await carregarConversas();
-    enviarPergunta(ativa.pergunta);
+
+    // Quem abriu uma conversa antiga com a sessão vencida ficou com o
+    // histórico "abrindo": agora que entrou, busca de novo.
+    if (ativa.servidorId !== null && ativa.mensagens === null) {
+      carregarMensagens(ativa.chave, ativa.servidorId);
+    }
+    if (reenviar) enviarPergunta(ativa.pergunta);
   }
+
+  // Encerra a sessão neste aparelho. As conversas continuam guardadas no
+  // servidor, na conta; ao entrar de novo, voltam à estante.
+  function handleSair() {
+    const rascunhosComPdf = conversas.some((c) => c.servidorId === null && c.documentos.length > 0);
+    if (
+      rascunhosComPdf &&
+      !window.confirm("Há PDFs enviados que ainda não viraram conversa. Sair os tira da tela. Sair mesmo?")
+    ) {
+      return;
+    }
+    limparToken();
+    setLogado(false);
+    setAuth(null);
+    setErro(null);
+    const nova = novaConversa(proximaChave.current++);
+    setConversas([nova]);
+    setAtivaChave(nova.chave);
+  }
+
+  // Quem já tem conta (entrar, sessão vencida) abre em "entrar"; quem vem
+  // da primeira pergunta ainda não tem, e abre em "criar conta".
+  const cartaoAuth = auth && (
+    <Auth
+      key={`${auth.expirou}-${auth.reenviar}`}
+      modoInicial={auth.reenviar && !auth.expirou ? "registrar" : "login"}
+      aviso={auth.expirou ? "Sua sessão expirou." : undefined}
+      onAutenticado={handleAutenticado}
+      onFechar={() => setAuth(null)}
+    />
+  );
 
   return (
     <div className="layout">
@@ -443,11 +531,28 @@ function App() {
         >
           + Nova conversa
         </button>
-        {!logado && (
-          <p className="estante-nota">
-            Suas conversas ficam guardadas depois que você criar uma conta, ao fazer a primeira
-            pergunta.
-          </p>
+
+        {/* Quem já tem conta entra por aqui, sem precisar fazer uma pergunta
+            para a tela de login aparecer; quem está dentro pode sair. */}
+        {logado ? (
+          <button type="button" className="conta-botao" onClick={handleSair} disabled={ocupado}>
+            Sair da conta
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="conta-botao"
+              onClick={() => setAuth({ reenviar: false, expirou: false })}
+              disabled={ocupado}
+            >
+              Entrar
+            </button>
+            <p className="estante-nota">
+              Suas conversas ficam guardadas depois que você criar uma conta, ao fazer a primeira
+              pergunta.
+            </p>
+          </>
         )}
       </aside>
 
@@ -457,6 +562,11 @@ function App() {
           Converse com até dois PDFs: respostas fundamentadas nos documentos, com o trecho, o arquivo e a
           página de origem.
         </p>
+
+        {/* Entrar sem ter perguntado nada (botão da estante, ou sessão vencida
+            descoberta ao abrir a página): fica no topo, onde a pessoa está
+            olhando. Já a tela da pergunta sem conta aparece junto da pergunta. */}
+        {auth && !auth.reenviar && cartaoAuth}
 
         {ativa.documentos.length > 0 && (
           <div className="conversa-cabecalho">
@@ -526,9 +636,9 @@ function App() {
           </article>
         ))}
 
-        {precisaAutenticar && <Auth onAutenticado={handleAutenticado} />}
+        {auth?.reenviar && cartaoAuth}
 
-        {idsParaPerguntar.length > 0 && !precisaAutenticar && (
+        {idsParaPerguntar.length > 0 && !auth?.reenviar && (
           <section className="cartao">
             <form onSubmit={handlePergunta} className="form-pergunta">
               <input

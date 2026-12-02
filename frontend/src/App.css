@@ -539,3 +539,36 @@ input[type="password"]:focus {
     flex-direction: column;
   }
 }
+
+/* ---------- conta: entrar / sair ---------- */
+
+.conta-botao {
+  margin: 10px 12px 0;
+  width: calc(100% - 24px);
+  padding: 9px 12px;
+  background: transparent;
+  color: var(--texto-suave);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  font: 600 14px/1 var(--sans);
+  cursor: pointer;
+}
+.conta-botao:hover:not(:disabled) {
+  color: var(--texto);
+  border-color: var(--texto-suave);
+}
+.conta-botao:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.auth-aviso {
+  margin: 0 0 10px;
+  color: var(--latao);
+  font-weight: 700;
+}
+
+.auth-links {
+  display: flex;
+  gap: 20px;
+}

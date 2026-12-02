@@ -58,6 +58,11 @@ em volumes).
    antes de se cadastrar continua acessível na sua conta — é a adoção da sessão anônima, e tem
    teste de ponta a ponta próprio.
 
+**Já tem conta?** O botão **Entrar**, na estante, abre o login sem precisar fazer uma pergunta, e
+**Sair da conta** encerra a sessão (as conversas continuam guardadas na conta). O login vale por 7
+dias: quando a sessão expira, o Lastro avisa ("Sua sessão expirou") e abre a tela de entrar —
+inclusive no meio de uma pergunta, que é guardada e enviada sozinha depois do login.
+
 Perguntas muito genéricas ("do que se trata isto?") tendem a ficar longe de qualquer trecho no
 espaço vetorial e disparam o "não encontrei" — pergunte algo específico que esteja no texto.
 

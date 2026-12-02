@@ -28,7 +28,7 @@ def test_verificar_senha_rejeita_senha_errada():
 
 
 def test_token_gerado_decodifica_para_o_mesmo_usuario():
-    token = gerar_token(42)
+    token = gerar_token(42, "ana@exemplo.com")
 
     assert decodificar_token(token) == 42
 
@@ -42,6 +42,22 @@ def test_token_expirado_devolve_none(monkeypatch):
 
     monkeypatch.setattr(modulo, "EXPIRACAO_TOKEN", timedelta(seconds=-1))
 
-    token = gerar_token(1)
+    token = gerar_token(1, "ana@exemplo.com")
 
     assert decodificar_token(token) is None
+
+
+def test_token_carrega_o_email_para_a_interface_sem_afetar_a_identidade():
+    """
+    O e-mail vai no token só para a tela mostrar quem está logado; quem
+    identifica o usuário continua sendo o `sub`.
+    """
+    import jwt
+
+    from app.auth.seguranca import ALGORITMO, _chave_secreta
+
+    token = gerar_token(7, "ana@exemplo.com")
+    payload = jwt.decode(token, _chave_secreta(), algorithms=[ALGORITMO])
+
+    assert payload["email"] == "ana@exemplo.com"
+    assert decodificar_token(token) == 7

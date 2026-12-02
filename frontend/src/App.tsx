@@ -12,6 +12,7 @@ import {
   apagarConversa,
   criarConversa,
   enviarDocumento,
+  emailLogado,
   limparToken,
   listarConversas,
   obterConversa,
@@ -169,6 +170,10 @@ function App() {
   //    ler a data do token, ou por um 401 do servidor.
   const [auth, setAuth] = useState<{ reenviar: boolean; expirou: boolean } | null>(null);
 
+  // O menuzinho do ícone da conta (com "Sair da conta").
+  const [menuContaAberto, setMenuContaAberto] = useState(false);
+  const menuContaRef = useRef<HTMLDivElement>(null);
+
   const ativa = conversas.find((c) => c.chave === ativaChave) ?? conversas[0];
   // Trocar de conversa no meio de um envio faria a resposta cair no
   // lugar errado; enquanto algo está em andamento, a estante espera.
@@ -190,6 +195,7 @@ function App() {
   function expirarSessao(reenviar: boolean) {
     limparToken();
     setLogado(false);
+    setMenuContaAberto(false);
     setAuth({ reenviar, expirou: true });
   }
 
@@ -228,6 +234,23 @@ function App() {
     // só na carga da página
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // O menu da conta fecha com um clique fora dele ou com Esc, como todo menu.
+  useEffect(() => {
+    if (!menuContaAberto) return;
+    const aoClicarFora = (evento: MouseEvent) => {
+      if (!menuContaRef.current?.contains(evento.target as Node)) setMenuContaAberto(false);
+    };
+    const aoApertarTecla = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") setMenuContaAberto(false);
+    };
+    document.addEventListener("mousedown", aoClicarFora);
+    document.addEventListener("keydown", aoApertarTecla);
+    return () => {
+      document.removeEventListener("mousedown", aoClicarFora);
+      document.removeEventListener("keydown", aoApertarTecla);
+    };
+  }, [menuContaAberto]);
 
   // Ao abrir uma conversa nova ou ao chegar uma resposta, desce até o fim.
   useEffect(() => {
@@ -466,15 +489,18 @@ function App() {
     limparToken();
     setLogado(false);
     setAuth(null);
+    setMenuContaAberto(false);
     setErro(null);
     const nova = novaConversa(proximaChave.current++);
     setConversas([nova]);
     setAtivaChave(nova.chave);
   }
 
-  // Quem já tem conta (entrar, sessão vencida) abre em "entrar"; quem vem
-  // da primeira pergunta ainda não tem, e abre em "criar conta".
-  const cartaoAuth = auth && (
+  // A janela de entrar/cadastrar, sobre a tela principal. Quem já tem conta
+  // (entrar, sessão vencida) abre em "entrar"; quem vem da primeira pergunta
+  // ainda não tem, e abre em "criar conta". O `key` faz uma abertura nova
+  // (outro motivo) começar do zero, e não herdar os campos da anterior.
+  const modalAuth = auth && (
     <Auth
       key={`${auth.expirou}-${auth.reenviar}`}
       modoInicial={auth.reenviar && !auth.expirou ? "registrar" : "login"}
@@ -484,8 +510,53 @@ function App() {
     />
   );
 
+  // O ícone de quem está logado: a inicial do e-mail (o Lastro não guarda
+  // nome). "?" só aparece para um token antigo, de antes de o e-mail ir junto.
+  const email = logado ? emailLogado() : null;
+  const inicial = (email ?? "?").charAt(0).toUpperCase();
+
   return (
     <div className="layout">
+      <div className="conta" ref={menuContaRef}>
+        {logado ? (
+          <>
+            <button
+              type="button"
+              className="avatar"
+              aria-label={email ? `Conta de ${email}` : "Conta"}
+              aria-haspopup="menu"
+              aria-expanded={menuContaAberto}
+              onClick={() => setMenuContaAberto((aberto) => !aberto)}
+            >
+              {inicial}
+            </button>
+            {menuContaAberto && (
+              <div className="menu-conta" role="menu">
+                {email && <p className="menu-conta-email">{email}</p>}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-conta-item"
+                  onClick={handleSair}
+                  disabled={ocupado}
+                >
+                  Sair da conta
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            className="entrar"
+            onClick={() => setAuth({ reenviar: false, expirou: false })}
+            disabled={ocupado}
+          >
+            Entrar
+          </button>
+        )}
+      </div>
+
       <aside className="estante" aria-label="Suas conversas">
         <h2 className="estante-titulo">Estante</h2>
 
@@ -531,28 +602,11 @@ function App() {
         >
           + Nova conversa
         </button>
-
-        {/* Quem já tem conta entra por aqui, sem precisar fazer uma pergunta
-            para a tela de login aparecer; quem está dentro pode sair. */}
-        {logado ? (
-          <button type="button" className="conta-botao" onClick={handleSair} disabled={ocupado}>
-            Sair da conta
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="conta-botao"
-              onClick={() => setAuth({ reenviar: false, expirou: false })}
-              disabled={ocupado}
-            >
-              Entrar
-            </button>
-            <p className="estante-nota">
-              Suas conversas ficam guardadas depois que você criar uma conta, ao fazer a primeira
-              pergunta.
-            </p>
-          </>
+        {!logado && (
+          <p className="estante-nota">
+            Suas conversas ficam guardadas depois que você criar uma conta, ao fazer a primeira
+            pergunta.
+          </p>
         )}
       </aside>
 
@@ -562,11 +616,6 @@ function App() {
           Converse com até dois PDFs: respostas fundamentadas nos documentos, com o trecho, o arquivo e a
           página de origem.
         </p>
-
-        {/* Entrar sem ter perguntado nada (botão da estante, ou sessão vencida
-            descoberta ao abrir a página): fica no topo, onde a pessoa está
-            olhando. Já a tela da pergunta sem conta aparece junto da pergunta. */}
-        {auth && !auth.reenviar && cartaoAuth}
 
         {ativa.documentos.length > 0 && (
           <div className="conversa-cabecalho">
@@ -636,9 +685,7 @@ function App() {
           </article>
         ))}
 
-        {auth?.reenviar && cartaoAuth}
-
-        {idsParaPerguntar.length > 0 && !auth?.reenviar && (
+        {idsParaPerguntar.length > 0 && (
           <section className="cartao">
             <form onSubmit={handlePergunta} className="form-pergunta">
               <input
@@ -663,6 +710,8 @@ function App() {
 
         <div ref={fimDaConversa} />
       </main>
+
+      {modalAuth}
     </div>
   );
 }

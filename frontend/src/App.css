@@ -1,6 +1,7 @@
 /* ---------- layout: estante à esquerda, conversa à direita ---------- */
 
 .layout {
+  position: relative;
   display: grid;
   grid-template-columns: 300px 1fr;
   min-height: 100vh;
@@ -422,26 +423,80 @@ input[type="password"]:focus {
   color: var(--erro);
 }
 
-/* ---------- cadastro / login ---------- */
+/* ---------- cadastro / login: uma janela sobre a tela principal ---------- */
 
-.auth {
+.modal-auth {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  color: var(--texto);
+  background: var(--painel);
+  border: 1px solid var(--borda);
   border-top: 4px solid var(--verde-seguro);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* o fundo escurecido que separa a janela da tela principal */
+.modal-auth::backdrop {
+  background: rgba(6, 12, 18, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.modal-conteudo {
+  position: relative;
+  padding: 30px 28px 24px;
+}
+
+.modal-titulo {
+  margin: 0 0 10px;
+  text-align: center;
+  font: 700 26px/1.2 var(--serif);
+}
+
+.modal-fechar {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: var(--texto-suave);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-fechar:hover {
+  color: var(--texto);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.auth-aviso {
+  margin: 0 0 8px;
+  text-align: center;
+  color: var(--latao);
+  font-weight: 700;
 }
 
 .auth-explicacao {
-  margin: 0 0 14px;
+  margin: 0 0 18px;
+  text-align: center;
+  color: var(--texto-suave);
 }
 
 .form-auth {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .auth-alternar {
+  display: block;
+  margin: 16px auto 0;
   background: none;
   border: none;
-  padding: 14px 0 0;
+  padding: 0;
   color: var(--latao);
   text-decoration: underline;
   cursor: pointer;
@@ -540,35 +595,95 @@ input[type="password"]:focus {
   }
 }
 
-/* ---------- conta: entrar / sair ---------- */
+/* ---------- conta: "Entrar" e o ícone de quem está logado ---------- */
 
-.conta-botao {
-  margin: 10px 12px 0;
-  width: calc(100% - 24px);
-  padding: 9px 12px;
-  background: transparent;
-  color: var(--texto-suave);
-  border: 1px solid var(--borda);
-  border-radius: 8px;
-  font: 600 14px/1 var(--sans);
+/* No canto superior direito da tela, no lugar onde a pessoa procura. */
+.conta {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 10;
+}
+
+.entrar {
+  padding: 10px 22px;
+  background: var(--latao);
+  color: var(--latao-escuro);
+  border: 0;
+  border-radius: 999px;
+  font: 700 14px/1 var(--sans);
   cursor: pointer;
 }
-.conta-botao:hover:not(:disabled) {
-  color: var(--texto);
-  border-color: var(--texto-suave);
+.entrar:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
-.conta-botao:disabled {
-  opacity: 0.45;
+.entrar:disabled {
+  opacity: 0.5;
   cursor: default;
 }
 
-.auth-aviso {
-  margin: 0 0 10px;
-  color: var(--latao);
-  font-weight: 700;
+/* a inicial do e-mail, num círculo */
+.avatar {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--latao);
+  color: var(--latao-escuro);
+  border: 2px solid transparent;
+  border-radius: 50%;
+  font: 700 17px/1 var(--sans);
+  cursor: pointer;
+}
+.avatar:hover,
+.avatar[aria-expanded="true"] {
+  border-color: var(--texto);
 }
 
-.auth-links {
-  display: flex;
-  gap: 20px;
+.menu-conta {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  min-width: 220px;
+  padding: 8px;
+  background: var(--painel-2);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.menu-conta-email {
+  margin: 0;
+  padding: 6px 10px 10px;
+  border-bottom: 1px solid var(--borda);
+  color: var(--texto-suave);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.menu-conta-item {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 10px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--texto);
+  font: 500 14px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.menu-conta-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+}
+.menu-conta-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 760px) {
+  .conta {
+    top: 14px;
+    right: 12px;
+  }
 }

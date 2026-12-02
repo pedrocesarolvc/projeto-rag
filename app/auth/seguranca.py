@@ -40,14 +40,20 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
     return bcrypt.checkpw(senha.encode("utf-8"), senha_hash.encode("utf-8"))
 
 
-def gerar_token(usuario_id: int) -> str:
+def gerar_token(usuario_id: int, email: str) -> str:
     """
-    O token carrega só o id do usuário e a expiração — sem estado
+    O token carrega o id do usuário, o e-mail e a expiração — sem estado
     guardado no servidor (sem tabela de sessões). Simples de propósito:
     o v1 não precisa revogar tokens antes da expiração.
+
+    O e-mail vai junto só para a interface saber quem está logado (o
+    ícone com a inicial) sem uma ida ao servidor. É do próprio dono do
+    token, que já o digitou no login; nada no servidor depende dele —
+    quem identifica o usuário é o `sub`.
     """
     payload = {
         "sub": str(usuario_id),
+        "email": email,
         "exp": datetime.now(timezone.utc) + EXPIRACAO_TOKEN,
     }
     return jwt.encode(payload, _chave_secreta(), algorithm=ALGORITMO)

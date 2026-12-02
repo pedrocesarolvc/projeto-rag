@@ -159,7 +159,7 @@ def registrar(
     finally:
         conexao.close()
 
-    return TokenResponse(token=gerar_token(usuario_id))
+    return TokenResponse(token=gerar_token(usuario_id, dados.email))
 
 
 @app.post("/auth/login", response_model=TokenResponse)
@@ -185,7 +185,7 @@ def login(
     finally:
         conexao.close()
 
-    return TokenResponse(token=gerar_token(usuario["id"]))
+    return TokenResponse(token=gerar_token(usuario["id"], usuario["email"]))
 
 
 @app.post("/documentos", response_model=DocumentoResponse, status_code=201)

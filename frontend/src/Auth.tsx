@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { login, registrar } from "./api";
 
 // Etapa 7, seção 7.5: no cadastro adiado, a tela de cadastro/login só
@@ -7,9 +7,10 @@ import { login, registrar } from "./api";
 // irritar: explicar o porquê na própria tela, e (em App.tsx) reenviar a
 // pergunta já digitada assim que autenticar, sem pedir para redigitar.
 //
-// A mesma tela também serve a quem já tem conta: pelo botão "Entrar" da
-// estante, e quando a sessão vence no meio do uso. Nesses casos ela abre
-// já em "entrar" (e não em "criar conta") e pode ser dispensada.
+// A mesma tela serve a quem já tem conta (botão "Entrar") e à sessão
+// vencida. Em todos os casos ela é uma janela SOBRE a tela principal, não
+// um bloco dentro dela: o <dialog> nativo escurece o fundo, prende o foco
+// do teclado dentro da janela e fecha com Esc, sem código nosso para isso.
 
 interface AuthProps {
   onAutenticado: () => void;
@@ -18,16 +19,30 @@ interface AuthProps {
   modoInicial?: "registrar" | "login";
   // Uma linha de contexto acima da explicação padrão, ex.: "Sua sessão expirou."
   aviso?: string;
-  // Presente quando a tela pode ser dispensada ("agora não").
-  onFechar?: () => void;
+  // Chamado quando a janela é dispensada (×, Esc ou clique no fundo).
+  onFechar: () => void;
 }
 
 export default function Auth({ onAutenticado, modoInicial = "registrar", aviso, onFechar }: AuthProps) {
+  const dialogo = useRef<HTMLDialogElement>(null);
   const [modo, setModo] = useState<"registrar" | "login">(modoInicial);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // showModal() só funciona uma vez por abertura; o desenvolvimento
+  // (StrictMode) monta duas vezes, então o guard evita o erro na segunda.
+  useEffect(() => {
+    if (dialogo.current && !dialogo.current.open) dialogo.current.showModal();
+  }, []);
+
+  // O fundo escurecido (::backdrop) pertence ao próprio <dialog>: um clique
+  // nele chega com o alvo sendo o <dialog>; um clique dentro do conteúdo,
+  // não — o contêiner interno ocupa toda a janela.
+  function handleCliqueNoFundo(evento: MouseEvent<HTMLDialogElement>) {
+    if (evento.target === evento.currentTarget) dialogo.current?.close();
+  }
 
   async function handleSubmit(evento: FormEvent) {
     evento.preventDefault();
@@ -48,57 +63,72 @@ export default function Auth({ onAutenticado, modoInicial = "registrar", aviso, 
   }
 
   return (
-    <section className="cartao auth">
-      {aviso && <p className="auth-aviso">{aviso}</p>}
-      <p className="auth-explicacao">
-        {modo === "registrar"
-          ? "Crie uma conta para salvar este documento e suas perguntas."
-          : "Entre na sua conta para continuar."}
-      </p>
-
-      <form onSubmit={handleSubmit} className="form-auth">
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="e-mail"
-          aria-label="E-mail"
-          autoComplete="email"
-          required
-          disabled={enviando}
-        />
-        <input
-          type="password"
-          value={senha}
-          onChange={(e) => setSenha(e.target.value)}
-          placeholder="senha (mínimo 8 caracteres)"
-          aria-label="Senha"
-          autoComplete={modo === "registrar" ? "new-password" : "current-password"}
-          minLength={8}
-          required
-          disabled={enviando}
-        />
-        <button type="submit" disabled={enviando}>
-          {enviando ? "Enviando…" : modo === "registrar" ? "Criar conta" : "Entrar"}
+    <dialog
+      ref={dialogo}
+      className="modal-auth"
+      aria-labelledby="auth-titulo"
+      onClose={onFechar}
+      onClick={handleCliqueNoFundo}
+    >
+      <div className="modal-conteudo">
+        <button
+          type="button"
+          className="modal-fechar"
+          aria-label="Fechar"
+          onClick={() => dialogo.current?.close()}
+        >
+          ×
         </button>
-      </form>
 
-      {erro && <p className="erro">{erro}</p>}
+        <h2 id="auth-titulo" className="modal-titulo">
+          {modo === "registrar" ? "Criar conta" : "Entrar"}
+        </h2>
 
-      <div className="auth-links">
+        {aviso && <p className="auth-aviso">{aviso}</p>}
+        <p className="auth-explicacao">
+          {modo === "registrar"
+            ? "Crie uma conta para salvar este documento e suas perguntas."
+            : "Entre na sua conta para continuar."}
+        </p>
+
+        <form onSubmit={handleSubmit} className="form-auth">
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="e-mail"
+            aria-label="E-mail"
+            autoComplete="email"
+            required
+            autoFocus
+            disabled={enviando}
+          />
+          <input
+            type="password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            placeholder="senha (mínimo 8 caracteres)"
+            aria-label="Senha"
+            autoComplete={modo === "registrar" ? "new-password" : "current-password"}
+            minLength={8}
+            required
+            disabled={enviando}
+          />
+          <button type="submit" disabled={enviando}>
+            {enviando ? "Enviando…" : modo === "registrar" ? "Criar conta" : "Entrar"}
+          </button>
+        </form>
+
+        {erro && <p className="erro">{erro}</p>}
+
         <button
           type="button"
           className="auth-alternar"
           onClick={() => setModo(modo === "registrar" ? "login" : "registrar")}
         >
-          {modo === "registrar" ? "Já tenho conta" : "Criar uma conta"}
+          {modo === "registrar" ? "Já tenho conta" : "Ainda não tenho conta"}
         </button>
-        {onFechar && (
-          <button type="button" className="auth-alternar" onClick={onFechar}>
-            Agora não
-          </button>
-        )}
       </div>
-    </section>
+    </dialog>
   );
 }

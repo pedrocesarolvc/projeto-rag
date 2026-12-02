@@ -80,16 +80,29 @@ export function limparToken(): void {
 // venceu — e permite avisar "sua sessão expirou" antes de uma ação
 // falhar sem explicação. É só conveniência: nada aqui é segurança, quem
 // de fato aceita ou recusa o token é o servidor.
-export function tokenExpirado(): boolean {
+function lerConteudoDoToken(): { exp?: unknown; email?: unknown } | null {
   const token = obterToken();
-  if (!token) return false;
+  if (!token) return null;
   try {
     const meio = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const { exp } = JSON.parse(atob(meio));
-    return typeof exp === "number" && exp * 1000 <= Date.now();
+    return JSON.parse(atob(meio));
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function tokenExpirado(): boolean {
+  const exp = lerConteudoDoToken()?.exp;
+  return typeof exp === "number" && exp * 1000 <= Date.now();
+}
+
+// O e-mail de quem está logado, para o ícone com a inicial. Vem dentro do
+// próprio token (o servidor o coloca ali no login), então não custa uma ida
+// ao servidor. Null quando não há token, ou quando é um token antigo, de
+// antes de o e-mail ir junto.
+export function emailLogado(): string | null {
+  const email = lerConteudoDoToken()?.email;
+  return typeof email === "string" ? email : null;
 }
 
 function cabecalhosAuth(): HeadersInit {

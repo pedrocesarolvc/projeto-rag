@@ -1,0 +1,8 @@
+# Complementa o docker-compose.yml no Codespaces: sem Ollama no
+# ambiente, a geração vai para a Groq com a chave do segredo
+# GROQ_API_KEY do Codespaces.
+services:
+  app:
+    environment:
+      LLM_PROVIDER: groq
+      GROQ_API_KEY: ${GROQ_API_KEY:-}

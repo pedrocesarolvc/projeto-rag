@@ -1,0 +1,22 @@
+// Ambiente para demonstrar o Lastro direto do navegador, sem instalar
+// nada: abra o repositório no GitHub Codespaces e a aplicação sobe
+// sozinha (Postgres + app via docker compose), na porta 8000.
+{
+  "name": "Lastro",
+  // Imagem padrão do Codespaces: já traz o Docker funcionando, sem
+  // depender de instalar a feature docker-in-docker na criação.
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  // A geração das respostas usa a Groq (gratuita): o Codespaces pede a
+  // chave ao criar o ambiente e a guarda como segredo, fora do código.
+  "secrets": {
+    "GROQ_API_KEY": {
+      "description": "Chave gratuita da Groq, usada para gerar as respostas.",
+      "documentationUrl": "https://console.groq.com/keys"
+    }
+  },
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Lastro", "onAutoForward": "openBrowser" }
+  },
+  "postStartCommand": "bash .devcontainer/iniciar.sh"
+}

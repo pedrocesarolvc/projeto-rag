@@ -3,10 +3,9 @@
 // sozinha (Postgres + app via docker compose), na porta 8000.
 {
   "name": "Lastro",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
-  },
+  // Imagem padrão do Codespaces: já traz o Docker funcionando, sem
+  // depender de instalar a feature docker-in-docker na criação.
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
   // A geração das respostas usa a Groq (gratuita): o Codespaces pede a
   // chave ao criar o ambiente e a guarda como segredo, fora do código.
   "secrets": {
